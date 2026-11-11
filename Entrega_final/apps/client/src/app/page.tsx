@@ -12,7 +12,6 @@ export default function Index() {
           modalidade. Clique numa vaga para ver os detalhes.
         </p>
       </div>
-      {/* useSearchParams exige um Suspense em volta para a página continuar estática */}
       <Suspense>
         <ListaVagas retrato={retrato} />
       </Suspense>

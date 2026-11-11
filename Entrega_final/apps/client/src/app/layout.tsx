@@ -1,6 +1,5 @@
 import './global.css';
 import { MenuLateral } from '../components/admin/MenuLateral';
-import { StatusApi } from '../components/StatusApi';
 import { geradoEm, retrato } from '../lib/dados';
 
 export const metadata = {
@@ -40,7 +39,6 @@ export default function RootLayout({
                 {' · '}
                 {retrato.vagas.length} vagas
               </p>
-              <StatusApi />
             </header>
             <main className="px-4 py-6 md:px-8 md:py-8">{children}</main>
           </div>
