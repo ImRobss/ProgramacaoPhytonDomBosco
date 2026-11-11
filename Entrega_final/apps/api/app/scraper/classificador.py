@@ -1,5 +1,6 @@
 import re
 import unicodedata
+from collections.abc import Mapping
 from typing import TypedDict
 
 from app.models import Modalidade, Nivel
@@ -201,7 +202,23 @@ TERMOS_POR_MODALIDADE: dict[Modalidade, list[str]] = {
     Modalidade.PRESENCIAL: ["presencial", "on site", "onsite", "in office"],
 }
 
-_PADROES_AREA = {area: _compilar(termos) for area, termos in PALAVRAS_CHAVE_POR_AREA.items()}
+
+def compilar_areas(palavras_por_area: Mapping[str, list[str]]) -> dict[str, re.Pattern[str]]:
+    """Monta os padrões na ordem recebida. Área sem palavra-chave fica de fora: o padrão vazio
+    casaria com qualquer título."""
+    return {
+        area: _compilar(termos)
+        for area, termos in palavras_por_area.items()
+        if any(normalizar(termo) for termo in termos)
+    }
+
+
+def separar_palavras_chave(texto: str) -> list[str]:
+    """Lê o campo Area.palavras_chave, que guarda uma palavra-chave por linha."""
+    return [linha.strip() for linha in texto.splitlines() if linha.strip()]
+
+
+_PADROES_AREA = compilar_areas(PALAVRAS_CHAVE_POR_AREA)
 _PADRAO_TI_GERAL = _compilar(TERMOS_TI_GERAL)
 _PADRAO_NAO_TI = _compilar(TERMOS_NAO_TI)
 
@@ -215,18 +232,20 @@ _PADRAO_NIVEL, _NIVEL_DO_TERMO = _padrao_com_rotulos(TERMOS_POR_NIVEL)
 _PADRAO_MODALIDADE, _MODALIDADE_DO_TERMO = _padrao_com_rotulos(TERMOS_POR_MODALIDADE)
 
 
-def classificar_area(titulo: str) -> str | None:
+def classificar_area(
+    titulo: str, padroes: Mapping[str, re.Pattern[str]] = _PADROES_AREA
+) -> str | None:
     """Devolve o nome da primeira área cujas palavras-chave aparecem no título, ou None."""
     texto = normalizar(titulo)
-    for area, padrao in _PADROES_AREA.items():
+    for area, padrao in padroes.items():
         if padrao.search(texto):
             return area
     return None
 
 
-def eh_ti(titulo: str) -> bool:
+def eh_ti(titulo: str, padroes: Mapping[str, re.Pattern[str]] = _PADROES_AREA) -> bool:
     """A vaga é de TI se bate com alguma área ou tem um sinal geral de TI (sem termo de fora)."""
-    if classificar_area(titulo) is not None:
+    if classificar_area(titulo, padroes) is not None:
         return True
     texto = normalizar(titulo)
     return bool(_PADRAO_TI_GERAL.search(texto)) and not _PADRAO_NAO_TI.search(texto)
@@ -254,14 +273,18 @@ class Classificacao(TypedDict):
     modalidade: Modalidade | None
 
 
-def classificar(titulo: str, local: str | None = None) -> Classificacao | None:
+def classificar(
+    titulo: str,
+    local: str | None = None,
+    padroes: Mapping[str, re.Pattern[str]] = _PADROES_AREA,
+) -> Classificacao | None:
     """Classifica a vaga. Devolve None só quando não é de TI de jeito nenhum: descartar.
 
     Vaga de TI sem área identificável volta com area=None e continua valendo.
     """
-    if not eh_ti(titulo):
+    if not eh_ti(titulo, padroes):
         return None
-    area = classificar_area(titulo)
+    area = classificar_area(titulo, padroes)
     return {
         "area": area,
         "nivel": detectar_nivel(titulo),

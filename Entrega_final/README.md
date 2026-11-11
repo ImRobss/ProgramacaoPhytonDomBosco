@@ -18,12 +18,14 @@ Projeto final da disciplina de Programação em Python. Monorepo [Nx](https://nx
 cp apps/api/.env.example apps/api/.env   # configuração da API
 pnpm install          # dependências JS
 pnpm nx install @entrega-final/api   # dependências Python (uv sync)
-pnpm nx migrate @entrega-final/api   # cria as tabelas (precisa do Postgres do DATABASE_URL)
+pnpm nx run @entrega-final/api:migrate   # cria as tabelas (precisa do Postgres do DATABASE_URL)
 pnpm nx seed @entrega-final/api      # carrega as 9 áreas de apps/api/seeds/areas.json
 pnpm dev              # sobe client e api juntos
 ```
 
-O client consulta `GET /health` da API e mostra se ela está online. A URL da API vem de `NEXT_PUBLIC_API_URL` (veja [apps/client/.env.example](apps/client/.env.example)).
+O client lê as vagas de `apps/client/src/data/vagas.json`, gerado pelo exportador da API.
+
+> `pnpm nx migrate` (sem `run`) é o comando do próprio Nx para atualizar pacotes e não chama o target da API; use `pnpm nx run @entrega-final/api:migrate`.
 
 ## Comandos
 
@@ -34,12 +36,38 @@ O client consulta `GET /health` da API e mostra se ela está online. A URL da AP
 | `pnpm lint` | lint (ESLint no client, Ruff na API) |
 | `pnpm build` | build de produção do client |
 | `pnpm nx dev @entrega-final/api` | roda só a API |
-| `pnpm nx migrate @entrega-final/api` | aplica as migrations do Alembic (`alembic upgrade head`) |
+| `pnpm nx run @entrega-final/api:migrate` | aplica as migrations do Alembic (`alembic upgrade head`) |
 | `pnpm nx seed @entrega-final/api` | carrega as áreas no banco (pode rodar mais de uma vez) |
 | `uv run python -m app.scraper.exportar ../client/src/data/vagas.json` (em `apps/api`) | busca as vagas no LinkedIn, classifica e baixa a descrição de cada uma para o painel do client |
 | `uv run python -m app.scraper.exportar ../client/src/data/vagas.json --so-detalhes` (em `apps/api`) | só completa as descrições que faltam, sem refazer a busca (use depois de um 429) |
+| `uv run python -m app.scraper.coletar --area dados --paginas 2` (em `apps/api`) | busca as vagas de uma área no LinkedIn, classifica e salva no banco sem duplicar (sem `--area`, coleta todas); cada execução vira um registro em `coletas` |
+| `/admin` (com a API no ar) | painel para editar as palavras-chave das áreas e corrigir a área de uma vaga; o login vem de `ADMIN_USUARIO` e `ADMIN_SENHA` no `.env` de `apps/api` |
 | `pnpm nx format @entrega-final/api` | formata o código Python com Ruff |
 | `pnpm nx graph` | mostra o grafo de projetos |
+
+## Deploy da API na Vercel
+
+A API está publicada em https://entrega-final-api.vercel.app (o client continua local).
+
+- `apps/api/index.py` é a entrada que a Vercel procura; `apps/api/vercel.json` define o tempo máximo da função e os crons; `apps/api/.vercelignore` deixa `.env`, `.venv` e testes fora do deploy.
+- A Vercel não faz deploy a cada push. Para publicar uma versão nova, rode dentro de `apps/api`:
+
+  ```bash
+  npx vercel@latest deploy --prod
+  ```
+
+- As variáveis de produção (`DATABASE_URL`, `CORS_ORIGINS`, `ADMIN_USUARIO`, `ADMIN_SENHA`, `ADMIN_SECRET_KEY`, `CRON_SECRET`) ficam no painel da Vercel (`npx vercel@latest env ls`).
+
+### Coleta automática
+
+Um Vercel Cron chama `GET /coletas/executar?area=<slug>` uma vez por dia para cada área, das 6h às 14h (horário de Brasília), uma área por hora. A rota só aceita `Authorization: Bearer <CRON_SECRET>`; sem `CRON_SECRET` configurado ela responde 503. O resultado de cada execução aparece em `GET /coletas` e no `/admin`.
+
+Para disparar na mão (em `apps/api`):
+
+```bash
+curl -H "Authorization: Bearer $(grep ^CRON_SECRET= .env | cut -d= -f2)" \
+  "https://entrega-final-api.vercel.app/coletas/executar?area=dados"
+```
 
 ## Estrutura
 
@@ -50,10 +78,14 @@ apps/
 │   └── specs/       # testes Jest
 └── api/             # FastAPI
     ├── app/main.py  # aplicação e rotas
+    ├── app/routers/ # endpoints /areas, /vagas e /coletas
+    ├── app/scraper/ # coleta e classificação das vagas do LinkedIn
     ├── app/models.py # tabelas do SQLAlchemy
     ├── migrations/  # migrations do Alembic
     ├── seeds/       # dados iniciais (areas.json)
     ├── tests/       # testes pytest
+    ├── index.py     # entrada da Vercel
+    ├── vercel.json  # crons e config da função na Vercel
     ├── pyproject.toml
     └── project.json # targets Nx (install, dev, start, migrate, seed, test, lint, format)
 ```

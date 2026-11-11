@@ -7,8 +7,10 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.admin import criar_admin
 from app.config import get_settings
 from app.database import get_db
+from app.routers import areas, coletas, vagas
 
 settings = get_settings()
 
@@ -20,6 +22,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+app.include_router(areas.router)
+app.include_router(vagas.router)
+app.include_router(coletas.router)
+
+criar_admin(app)
 
 
 @app.get("/health")

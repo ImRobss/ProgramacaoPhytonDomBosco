@@ -45,6 +45,12 @@ class Area(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     nome: Mapped[str] = mapped_column(String(100), unique=True)
+    palavras_chave: Mapped[str] = mapped_column(
+        Text,
+        default="",
+        server_default="",
+        doc="Uma por linha. Valem a partir da próxima coleta; sem nenhuma, a área não é detectada.",
+    )
 
     vagas: Mapped[list["Vaga"]] = relationship(back_populates="area")
 
@@ -90,6 +96,7 @@ class Vaga(Base):
     __tablename__ = "vagas"
 
     id: Mapped[int] = mapped_column(primary_key=True)
+    linkedin_id: Mapped[str] = mapped_column(String(30), unique=True)
     titulo: Mapped[str] = mapped_column(String(300))
     descricao: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str] = mapped_column(String(1000), unique=True)

@@ -1,0 +1,17 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "functions": {
+    "index.py": { "maxDuration": 120 }
+  },
+  "crons": [
+    { "path": "/coletas/executar?area=backend", "schedule": "0 9 * * *" },
+    { "path": "/coletas/executar?area=frontend", "schedule": "0 10 * * *" },
+    { "path": "/coletas/executar?area=full-stack", "schedule": "0 11 * * *" },
+    { "path": "/coletas/executar?area=mobile", "schedule": "0 12 * * *" },
+    { "path": "/coletas/executar?area=dados", "schedule": "0 13 * * *" },
+    { "path": "/coletas/executar?area=devops-e-cloud", "schedule": "0 14 * * *" },
+    { "path": "/coletas/executar?area=qualidade-qa", "schedule": "0 15 * * *" },
+    { "path": "/coletas/executar?area=seguranca-da-informacao", "schedule": "0 16 * * *" },
+    { "path": "/coletas/executar?area=ux-ui-design", "schedule": "0 17 * * *" }
+  ]
+}

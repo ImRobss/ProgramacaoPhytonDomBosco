@@ -1,0 +1,63 @@
+from datetime import datetime
+
+from pydantic import BaseModel, ConfigDict
+
+from app.models import Modalidade, Nivel, StatusColeta
+
+
+class Schema(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class AreaResumo(Schema):
+    id: int
+    nome: str
+
+
+class AreaComTotal(AreaResumo):
+    total_vagas: int
+
+
+class EmpresaResumo(Schema):
+    id: int
+    nome: str
+    site: str | None
+
+
+class VagaResumo(Schema):
+    id: int
+    linkedin_id: str
+    titulo: str
+    url: str
+    localizacao: str | None
+    nivel: Nivel | None
+    modalidade: Modalidade | None
+    publicada_em: datetime | None
+    empresa: EmpresaResumo
+    area: AreaResumo | None
+
+
+class VagaDetalhe(VagaResumo):
+    descricao: str | None
+    # float porque Decimal sairia como texto no JSON
+    salario_min: float | None
+    salario_max: float | None
+    coletada_em: datetime
+    coleta_id: int | None
+
+
+class PaginaVagas(Schema):
+    itens: list[VagaResumo]
+    total: int
+    pagina: int
+    por_pagina: int
+
+
+class ColetaResumo(Schema):
+    id: int
+    fonte: str
+    status: StatusColeta
+    iniciada_em: datetime
+    finalizada_em: datetime | None
+    total_vagas: int
+    erro: str | None
