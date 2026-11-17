@@ -111,6 +111,9 @@ TITULOS_REAIS = [
     ("Engenheiro (a) de Dados Cloud Sr", "Goiânia, GO", DADOS, SR, None),
     ("Engenheiro(a) de Dados Databricks | Pleno/Sênior (Remoto)", "São Paulo, SP", DADOS, PL, REM),
     # DevOps e Cloud
+    ("Engenheiro Cloud", "São Paulo, SP", OPS, None, None),
+    ("Senior Reliability Engineer", "Brasil", OPS, SR, None),
+    ("Senior Cloud Infrastructure Engineer (AWS/Azure & Terraform)", "Brasil", OPS, SR, None),
     ("Semi Senior DevOps - Remote Work | REF#305644", "Rio de Janeiro e Região", OPS, PL, REM),
     ("Senior DevOps/Platform Engineer", "Brasília, DF", OPS, SR, None),
     (
@@ -139,6 +142,7 @@ TITULOS_REAIS = [
     ("ANALISTA DE SEGURANÇA DA INFORMAÇÃO (SOC)", "Rio de Janeiro, RJ", SEG, None, None),
     ("Analista de Cyber Security - Trabalho Remoto", "Curitiba, PR", SEG, None, REM),
     ("Senior Info Security Analyst", "Recife, PE", SEG, SR, None),
+    ("Analista de Cybersegurança Pleno", "São Paulo, SP", SEG, PL, None),
     # UX/UI Design
     ("UI/UX DESIGNER JÚNIOR/PLENO", "Florianópolis, SC", UX, JR, None),
     ("Senior Product Designer (UX/UI)", "Agudos, SP", UX, SR, None),
