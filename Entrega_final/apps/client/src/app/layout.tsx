@@ -1,6 +1,6 @@
 import './global.css';
 import { MenuLateral } from '../components/admin/MenuLateral';
-import { geradoEm, retrato } from '../lib/dados';
+import { carregarRetrato, formatarGeradoEm } from '../lib/dados';
 
 export const metadata = {
   title: 'Admin · Vagas de TI',
@@ -8,11 +8,13 @@ export const metadata = {
     'Painel de controle das vagas coletadas pelo scraper do LinkedIn',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const retrato = await carregarRetrato();
+
   return (
     <html lang="pt-BR">
       <body className="bg-zinc-100 text-zinc-900 antialiased dark:bg-zinc-950 dark:text-zinc-100">
@@ -34,7 +36,7 @@ export default function RootLayout({
               <p className="text-sm text-zinc-500 dark:text-zinc-400">
                 Coleta do LinkedIn ({retrato.local}) em{' '}
                 <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                  {geradoEm}
+                  {formatarGeradoEm(retrato)}
                 </span>
                 {' · '}
                 {retrato.vagas.length} vagas

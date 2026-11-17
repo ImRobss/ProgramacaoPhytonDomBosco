@@ -1,8 +1,9 @@
 import { Suspense } from 'react';
 import { ListaVagas } from '../components/admin/ListaVagas';
-import { retrato } from '../lib/dados';
+import { carregarRetrato } from '../lib/dados';
 
-export default function Index() {
+export default async function Index() {
+  const retrato = await carregarRetrato();
   return (
     <div className="mx-auto flex max-w-6xl flex-col gap-6">
       <div>

@@ -1,4 +1,4 @@
-// Formato do JSON gerado por `python -m app.scraper.exportar` (apps/api/app/scraper/exportar.py)
+// Formato de GET /painel da API (apps/api/app/routers/painel.py)
 
 export type Nivel = 'estagio' | 'junior' | 'pleno' | 'senior' | 'especialista';
 export type Modalidade = 'presencial' | 'hibrido' | 'remoto';
@@ -10,7 +10,8 @@ export interface Vaga {
   local: string | null;
   data: string | null;
   link: string;
-  termo: string;
+  /** null = vaga coletada antes de a API gravar o termo de busca */
+  termo: string | null;
   /** false = o classificador não viu sinal de TI no título: descartada, só na visão geral */
   ti: boolean;
   /** null = é de TI, mas o título não diz a área ("Estágio em TI") */
@@ -35,7 +36,8 @@ export interface DetalheVaga {
 }
 
 export interface Retrato {
-  gerado_em: string;
+  /** Fim da última coleta concluída; null = nenhuma ainda */
+  gerado_em: string | null;
   local: string;
   termos: string[];
   areas: string[];
