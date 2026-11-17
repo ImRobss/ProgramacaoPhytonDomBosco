@@ -108,6 +108,7 @@ def coletar(
                             titulo=card["titulo"],
                             url=card["link"],
                             localizacao=card["local"],
+                            termo=termo,
                             nivel=classificacao["nivel"],
                             modalidade=classificacao["modalidade"],
                             publicada_em=_publicada_em(card),

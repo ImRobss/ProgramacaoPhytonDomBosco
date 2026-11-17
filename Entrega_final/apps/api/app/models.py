@@ -101,6 +101,8 @@ class Vaga(Base):
     descricao: Mapped[str | None] = mapped_column(Text)
     url: Mapped[str] = mapped_column(String(1000), unique=True)
     localizacao: Mapped[str | None] = mapped_column(String(200))
+    # O que foi digitado na busca do LinkedIn; vazio nas vagas coletadas antes da migration 0004
+    termo: Mapped[str | None] = mapped_column(String(100))
     nivel: Mapped[Nivel | None] = mapped_column(_enum_coluna(Nivel))
     modalidade: Mapped[Modalidade | None] = mapped_column(_enum_coluna(Modalidade))
     salario_min: Mapped[Decimal | None] = mapped_column(Numeric(10, 2))

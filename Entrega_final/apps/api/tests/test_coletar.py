@@ -91,6 +91,7 @@ def test_salva_vaga_classificada_e_registra_a_coleta(session):
     vaga = session.scalar(select(Vaga))
     assert vaga.linkedin_id == "10"
     assert vaga.area.nome == "Dados"
+    assert vaga.termo == TERMOS_DE_BUSCA["Dados"][0]
     assert vaga.nivel is Nivel.SENIOR
     assert vaga.modalidade == "remoto"
     assert vaga.empresa.nome == "Acme"
