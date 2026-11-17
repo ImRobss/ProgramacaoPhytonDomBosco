@@ -58,7 +58,7 @@ def buscas(monkeypatch):
     """Troca o LinkedIn por uma busca falsa e anota os termos buscados."""
     termos = []
 
-    def buscar_falso(termo, local, max_paginas=1):
+    def buscar_falso(termo, local, max_paginas=1, periodo=None):
         termos.append(termo)
         return [card("1", "Engenheiro de Dados Pleno")]
 
@@ -66,6 +66,8 @@ def buscas(monkeypatch):
     monkeypatch.setattr(coletor, "PAUSA_ENTRE_TERMOS", 0)
     # coletar() recebe buscar=buscar_vagas como padrão, fixado na definição
     monkeypatch.setattr(coletor.coletar, "__defaults__", (1, coletor.LOCAL, buscar_falso))
+    # Uma etapa só, para os testes da rota não dependerem do recall (testado em test_coletar)
+    monkeypatch.setitem(coletor.coletar.__kwdefaults__, "etapas", [None])
     return termos
 
 
@@ -119,7 +121,7 @@ def test_area_desconhecida_da_404(banco, buscas):
 
 
 def test_erro_na_coleta_da_502_e_registra_a_falha(banco, monkeypatch):
-    def buscar_quebrado(termo, local, max_paginas=1):
+    def buscar_quebrado(termo, local, max_paginas=1, periodo=None):
         raise RuntimeError("LinkedIn fora do ar")
 
     monkeypatch.setattr(coletor.coletar, "__defaults__", (1, coletor.LOCAL, buscar_quebrado))

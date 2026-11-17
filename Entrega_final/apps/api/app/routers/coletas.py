@@ -36,7 +36,10 @@ def exigir_cron_secret(authorization: Annotated[str | None, Header()] = None) ->
 def executar_coleta(
     db: Annotated[Session, Depends(get_db)],
     area: Annotated[str | None, Query(description="slug da área; sem ela, coleta todas")] = None,
-    paginas: Annotated[int, Query(ge=1, le=5, description="páginas por termo")] = 1,
+    paginas: Annotated[int, Query(ge=1, le=5, description="páginas por termo em cada etapa")] = 2,
+    meta: Annotated[
+        int, Query(ge=1, le=100, description="vagas novas por área antes de parar o recall")
+    ] = coletor.META_POR_AREA,
 ) -> ColetaResumo:
     """Busca vagas no LinkedIn, classifica e salva as novas, registrando a execução."""
     areas = [
@@ -48,7 +51,7 @@ def executar_coleta(
         raise HTTPException(status.HTTP_404_NOT_FOUND, f"Nenhuma área para coletar: {area}")
 
     try:
-        return coletor.coletar(db, areas, max_paginas=paginas)
+        return coletor.coletar(db, areas, max_paginas=paginas, meta=meta)
     except Exception as erro:
         # A coleta já ficou registrada como falhou, com o erro
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, f"A coleta falhou: {erro}") from erro

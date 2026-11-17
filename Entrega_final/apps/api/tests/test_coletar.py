@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 from app.database import Base
 from app.models import Area, Coleta, Empresa, Nivel, StatusColeta, Vaga
 from app.scraper import coletar as modulo
-from app.scraper.coletar import TERMOS_DE_BUSCA, coletar, escolher_areas, slug
+from app.scraper.coletar import ETAPAS_DE_BUSCA, TERMOS_DE_BUSCA, coletar, escolher_areas, slug
 from app.seed import carregar_areas
 
 
@@ -23,14 +23,16 @@ def card(linkedin_id: str, titulo: str, empresa: str | None = "Acme", local: str
 
 
 class BuscaFalsa:
-    """Devolve os mesmos cards para qualquer termo e guarda os termos buscados."""
+    """Devolve os mesmos cards para qualquer termo e guarda os termos e períodos buscados."""
 
     def __init__(self, cards: list[dict]):
         self.cards = cards
         self.termos: list[str] = []
+        self.periodos: list[str | None] = []
 
-    def __call__(self, termo, local, max_paginas=1):
+    def __call__(self, termo, local, max_paginas=1, periodo=None):
         self.termos.append(termo)
+        self.periodos.append(periodo)
         return self.cards
 
 
@@ -75,12 +77,65 @@ def test_escolher_areas_pelo_slug_ou_todas(session):
         escolher_areas(session, "dados-e-ia")
 
 
-def test_busca_todos_os_termos_da_area(session):
+def test_sem_vagas_novas_percorre_todas_as_etapas_com_todos_os_termos(session):
     busca = BuscaFalsa([])
+    termos = TERMOS_DE_BUSCA["Dados"]
 
     coletar(session, [area(session, "Dados")], buscar=busca)
 
-    assert busca.termos == TERMOS_DE_BUSCA["Dados"]
+    assert busca.termos == termos * len(ETAPAS_DE_BUSCA)
+    # Das vagas mais novas para as mais antigas: 24h, semana, sem filtro
+    assert busca.periodos == [p for p in ETAPAS_DE_BUSCA for _ in termos]
+
+
+def test_para_de_buscar_quando_a_area_atinge_a_meta(session):
+    cards = [card(str(i), "Engenheiro de Dados") for i in range(5)]
+    busca = BuscaFalsa(cards)
+
+    coleta = coletar(session, [area(session, "Dados")], buscar=busca, meta=5)
+
+    assert busca.termos == TERMOS_DE_BUSCA["Dados"][:1]
+    assert busca.periodos == ["r86400"]
+    assert coleta.total_vagas == 5
+
+
+def test_so_amplia_a_busca_enquanto_faltam_vagas(session):
+    def busca(termo, local, max_paginas=1, periodo=None):
+        # Nas últimas 24h só tem uma vaga; na semana aparecem mais
+        if periodo == "r86400":
+            return [card("hoje", "Engenheiro de Dados")]
+        return [card(f"{termo}-{i}", "Engenheiro de Dados") for i in range(3)]
+
+    coleta = coletar(session, [area(session, "Dados")], buscar=busca, meta=4)
+
+    # 1 (todos os termos em 24h) + 3 (primeiro termo da semana) = 4
+    assert coleta.total_vagas == 4
+
+
+def test_a_meta_vale_por_area(session):
+    cards_por_termo = {}
+
+    def busca(termo, local, max_paginas=1, periodo=None):
+        cards_por_termo.setdefault(termo, [card(termo, "Desenvolvedor Python")])
+        return cards_por_termo[termo]
+
+    coleta = coletar(
+        session,
+        [area(session, "Backend"), area(session, "Frontend")],
+        buscar=busca,
+        meta=1,
+    )
+
+    assert coleta.total_vagas == 2
+
+
+def test_passado_o_prazo_nao_busca_mais(session):
+    busca = BuscaFalsa([])
+
+    coleta = coletar(session, [area(session, "Dados")], buscar=busca, prazo=-1)
+
+    assert busca.termos == []
+    assert coleta.status is StatusColeta.CONCLUIDA
 
 
 def test_salva_vaga_classificada_e_registra_a_coleta(session):
@@ -153,7 +208,7 @@ def test_descarta_vaga_fora_de_ti_e_sem_empresa(session):
 
 
 def test_erro_marca_a_coleta_como_falhou_e_mantem_as_areas_ja_gravadas(session):
-    def busca(termo, local, max_paginas=1):
+    def busca(termo, local, max_paginas=1, periodo=None):
         if termo in TERMOS_DE_BUSCA["Frontend"]:
             raise ConnectionError("sem internet")
         return [card(termo, "Desenvolvedor Python")]

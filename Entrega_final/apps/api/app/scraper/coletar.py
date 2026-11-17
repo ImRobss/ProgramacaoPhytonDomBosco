@@ -34,7 +34,16 @@ from app.scraper.parser import VagaLinkedin
 
 FONTE = "linkedin"
 LOCAL = "Brazil"
-PAUSA_ENTRE_TERMOS = 5.0
+PAUSA_ENTRE_TERMOS = 3.0
+
+# Recall: a busca por relevância devolve quase sempre os mesmos cards, que já estão no banco.
+# Por isso cada área passa por etapas, das vagas mais novas para as mais antigas, e só segue
+# para a próxima etapa enquanto não juntou META_POR_AREA vagas novas.
+# Os valores são o filtro f_TPR do LinkedIn (None = sem filtro de data).
+ETAPAS_DE_BUSCA: list[str | None] = ["r86400", "r604800", None]
+META_POR_AREA = 15
+# A função na Vercel tem 120s; passado este tempo não começa termo novo
+PRAZO_SEGUNDOS = 90.0
 
 # O que se digita na busca do LinkedIn para cada área. As palavras-chave do classificador
 # não servem direto aqui: termos soltos como "bi", "ui" ou "c#" trazem resultado demais.
@@ -62,12 +71,18 @@ def slug(nome: str) -> str:
 def coletar(
     session: Session,
     areas: list[Area],
-    max_paginas: int = 1,
+    max_paginas: int = 2,
     local: str = LOCAL,
     buscar: BuscarVagas = buscar_vagas,
+    *,
+    meta: int = META_POR_AREA,
+    etapas: list[str | None] = ETAPAS_DE_BUSCA,
+    prazo: float = PRAZO_SEGUNDOS,
 ) -> Coleta:
     """Busca os termos de cada área, classifica e salva as vagas novas.
 
+    Cada área percorre as etapas de busca (24h, semana, sem filtro) até juntar `meta` vagas
+    novas ou acabarem as etapas. Passado o `prazo`, não busca mais nenhum termo.
     Cada área é gravada assim que termina. Se der erro, a área em andamento é descartada,
     a coleta fica como falhou (com o erro) e a exceção sobe para quem chamou.
     """
@@ -81,44 +96,50 @@ def coletar(
         areas_por_nome = {area.nome: area for area in session.scalars(select(Area))}
         padroes = _padroes_das_areas(list(areas_por_nome.values()))
 
+        inicio = time.monotonic()
         primeira_busca = True
         for area in areas:
-            for termo in TERMOS_DE_BUSCA[area.nome]:
-                if not primeira_busca:
-                    time.sleep(PAUSA_ENTRE_TERMOS)
-                primeira_busca = False
+            novas_da_area = 0
+            for periodo in etapas:
+                for termo in TERMOS_DE_BUSCA[area.nome]:
+                    if novas_da_area >= meta or time.monotonic() - inicio > prazo:
+                        break
+                    if not primeira_busca:
+                        time.sleep(PAUSA_ENTRE_TERMOS)
+                    primeira_busca = False
 
-                for card in buscar(termo, local, max_paginas=max_paginas):
-                    if card["linkedin_id"] in ids_salvos or not card["empresa"]:
-                        continue
-                    classificacao = classificar(card["titulo"], card["local"], padroes)
-                    # Não é de TI: o LinkedIn devolve de tudo para termos genéricos
-                    if classificacao is None:
-                        continue
+                    for card in buscar(termo, local, max_paginas=max_paginas, periodo=periodo):
+                        if card["linkedin_id"] in ids_salvos or not card["empresa"]:
+                            continue
+                        classificacao = classificar(card["titulo"], card["local"], padroes)
+                        # Não é de TI: o LinkedIn devolve de tudo para termos genéricos
+                        if classificacao is None:
+                            continue
 
-                    empresa = empresas.get(card["empresa"])
-                    if empresa is None:
-                        empresa = empresas[card["empresa"]] = Empresa(nome=card["empresa"])
-                    # O título manda; se ele não disser a área, fica a área que foi buscada
-                    area_da_vaga = areas_por_nome.get(classificacao["area"], area)
+                        empresa = empresas.get(card["empresa"])
+                        if empresa is None:
+                            empresa = empresas[card["empresa"]] = Empresa(nome=card["empresa"])
+                        # O título manda; se ele não disser a área, fica a área que foi buscada
+                        area_da_vaga = areas_por_nome.get(classificacao["area"], area)
 
-                    session.add(
-                        Vaga(
-                            linkedin_id=card["linkedin_id"],
-                            titulo=card["titulo"],
-                            url=card["link"],
-                            localizacao=card["local"],
-                            termo=termo,
-                            nivel=classificacao["nivel"],
-                            modalidade=classificacao["modalidade"],
-                            publicada_em=_publicada_em(card),
-                            empresa=empresa,
-                            area=area_da_vaga,
-                            coleta=coleta,
+                        session.add(
+                            Vaga(
+                                linkedin_id=card["linkedin_id"],
+                                titulo=card["titulo"],
+                                url=card["link"],
+                                localizacao=card["local"],
+                                termo=termo,
+                                nivel=classificacao["nivel"],
+                                modalidade=classificacao["modalidade"],
+                                publicada_em=_publicada_em(card),
+                                empresa=empresa,
+                                area=area_da_vaga,
+                                coleta=coleta,
+                            )
                         )
-                    )
-                    ids_salvos.add(card["linkedin_id"])
-                    coleta.total_vagas += 1
+                        ids_salvos.add(card["linkedin_id"])
+                        coleta.total_vagas += 1
+                        novas_da_area += 1
             session.commit()
     except Exception as erro:
         # O rollback recarrega total_vagas com o que já tinha sido gravado
@@ -168,12 +189,20 @@ def escolher_areas(session: Session, slug_da_area: str | None) -> list[Area]:
 def main(argumentos: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="Coleta vagas do LinkedIn e salva no banco.")
     parser.add_argument("--area", help="slug da área (sem ela, coleta todas)")
-    parser.add_argument("--paginas", type=int, default=1, help="páginas por termo (10 vagas cada)")
+    parser.add_argument(
+        "--paginas", type=int, default=2, help="páginas por termo em cada etapa (10 vagas cada)"
+    )
+    parser.add_argument(
+        "--meta", type=int, default=META_POR_AREA, help="vagas novas por área antes de parar"
+    )
     opcoes = parser.parse_args(argumentos)
 
     with SessionLocal() as session:
         areas = escolher_areas(session, opcoes.area)
-        coleta = coletar(session, areas, max_paginas=opcoes.paginas)
+        # Rodando local não tem o limite de tempo da Vercel
+        coleta = coletar(
+            session, areas, max_paginas=opcoes.paginas, meta=opcoes.meta, prazo=float("inf")
+        )
     print(f"Coleta #{coleta.id} {coleta.status}: {coleta.total_vagas} vaga(s) nova(s).")
 
 
