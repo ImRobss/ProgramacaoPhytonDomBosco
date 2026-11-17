@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict
 
@@ -61,3 +61,37 @@ class ColetaResumo(Schema):
     finalizada_em: datetime | None
     total_vagas: int
     erro: str | None
+
+
+# Formato do painel do client (apps/client/src/lib/vagas.ts), o mesmo do antigo vagas.json
+
+
+class DetalhePainel(BaseModel):
+    descricao_html: str
+    descricao_texto: str
+    criterios: list[dict[str, str]]
+    candidatos: str | None
+    publicada_ha: str | None
+
+
+class VagaPainel(BaseModel):
+    linkedin_id: str
+    titulo: str
+    empresa: str | None
+    local: str | None
+    data: date | None
+    link: str
+    termo: str | None
+    ti: bool
+    area: str | None
+    nivel: Nivel | None
+    modalidade: Modalidade | None
+    detalhe: DetalhePainel | None
+
+
+class RetratoPainel(BaseModel):
+    gerado_em: datetime | None
+    local: str
+    termos: list[str]
+    areas: list[str]
+    vagas: list[VagaPainel]

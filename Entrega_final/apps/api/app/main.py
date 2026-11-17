@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.admin import criar_admin
 from app.config import get_settings
 from app.database import get_db
-from app.routers import areas, coletas, vagas
+from app.routers import areas, coletas, painel, vagas
 
 settings = get_settings()
 
@@ -26,6 +26,7 @@ app.add_middleware(
 app.include_router(areas.router)
 app.include_router(vagas.router)
 app.include_router(coletas.router)
+app.include_router(painel.router)
 
 criar_admin(app)
 
