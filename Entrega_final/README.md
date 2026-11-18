@@ -50,11 +50,11 @@ O client lê as vagas de `apps/client/src/data/vagas.json`, gerado pelo exportad
 A API está publicada em https://entrega-final-api.vercel.app (o client continua local).
 
 - `apps/api/index.py` é a entrada que a Vercel procura; `apps/api/vercel.json` define o tempo máximo da função e os crons; `apps/api/.vercelignore` deixa `.env`, `.venv` e testes fora do deploy.
-- A Vercel não faz deploy a cada push. Para publicar uma versão nova, rode dentro de `apps/api`:
-
-  ```bash
-  npx vercel@latest deploy --prod
-  ```
+- O projeto da Vercel está ligado ao repositório do GitHub com **Root Directory** = `Entrega_final/apps/api` e faz o deploy sozinho a cada push:
+  - push na `main` publica em produção;
+  - push em qualquer outro branch (ex.: `dev`) gera um deploy de preview.
+- `npx vercel@latest deploy` rodado dentro de `apps/api` não funciona mais: com o Root Directory definido, a CLI procura `Entrega_final/apps/api` dentro da pasta atual e falha.
+- Os previews não têm as variáveis de ambiente (só Production tem), então sobem sem banco e o `/health` responde `database: offline`. É esperado.
 
 - As variáveis de produção (`DATABASE_URL`, `CORS_ORIGINS`, `ADMIN_USUARIO`, `ADMIN_SENHA`, `ADMIN_SECRET_KEY`, `CRON_SECRET`) ficam no painel da Vercel (`npx vercel@latest env ls`).
 
