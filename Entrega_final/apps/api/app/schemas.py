@@ -89,6 +89,37 @@ class VagaPainel(BaseModel):
     detalhe: DetalhePainel | None
 
 
+class ResumoPainel(BaseModel):
+    """O que o cabeçalho e os filtros do painel precisam, sem as vagas."""
+
+    gerado_em: datetime | None
+    local: str
+    total_vagas: int
+    termos: list[str]
+    areas: list[str]
+    data_minima: date | None
+    data_maxima: date | None
+
+
+class ContagensPainel(BaseModel):
+    """Vagas por opção de cada filtro, com os outros filtros aplicados. "" = sem valor."""
+
+    area: dict[str, int]
+    nivel: dict[str, int]
+    modalidade: dict[str, int]
+    termo: dict[str, int]
+    dias: dict[date, int]
+
+
+class PaginaPainel(BaseModel):
+    vagas: list[VagaPainel]
+    total: int
+    pagina: int
+    por_pagina: int
+    # Só na primeira página: as contagens não mudam ao carregar mais vagas
+    contagens: ContagensPainel | None
+
+
 class RetratoPainel(BaseModel):
     gerado_em: datetime | None
     local: str
