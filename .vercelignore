@@ -1,0 +1,10 @@
+# A CLI da Vercel não lê o .gitignore: sem isto subiriam builds e caches locais
+**/node_modules
+**/.next
+**/.nx
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+**/.env
+**/.env.local
