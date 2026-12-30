@@ -25,6 +25,11 @@ import {
 import { carregarRetrato } from '../../../lib/dados';
 import { buscarVaga, formatarData, type Vaga } from '../../../lib/vagas';
 
+// Nenhuma vaga é gerada no build: cada página é criada no primeiro acesso e fica em cache
+export function generateStaticParams() {
+  return [];
+}
+
 // Descartadas e ids desconhecidos dão 404; as descartadas aparecem só na visão geral
 async function carregarVagasDeTi() {
   const retrato = await carregarRetrato();

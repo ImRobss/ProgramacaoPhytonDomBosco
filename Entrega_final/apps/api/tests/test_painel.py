@@ -36,6 +36,12 @@ def test_painel_vazio(banco):
     assert corpo == {"gerado_em": None, "local": "Brazil", "termos": [], "areas": [], "vagas": []}
 
 
+def test_painel_fica_em_cache_na_cdn(banco):
+    resposta = client.get("/painel")
+
+    assert resposta.headers["Vercel-CDN-Cache-Control"] == "max-age=300"
+
+
 def test_painel_no_formato_do_client(banco):
     backend = Area(nome="Backend")
     dados = Area(nome="Dados")

@@ -1,7 +1,7 @@
 import html
 from typing import Annotated
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, joinedload
 
@@ -16,9 +16,16 @@ router = APIRouter(prefix="/painel", tags=["painel"])
 ORDEM_DOS_TERMOS = [termo for termos in TERMOS_DE_BUSCA.values() for termo in termos]
 
 
+# Só a CDN da Vercel guarda a resposta (5 min); o navegador não, e respostas de erro também não
+CACHE_NA_CDN = "max-age=300"
+
+
 @router.get("")
-def retrato_do_painel(db: Annotated[Session, Depends(get_db)]) -> RetratoPainel:
+def retrato_do_painel(
+    db: Annotated[Session, Depends(get_db)], response: Response
+) -> RetratoPainel:
     """Todas as vagas do banco no formato que o painel do client usa."""
+    response.headers["Vercel-CDN-Cache-Control"] = CACHE_NA_CDN
     vagas = db.scalars(
         select(Vaga)
         .options(joinedload(Vaga.empresa), joinedload(Vaga.area))

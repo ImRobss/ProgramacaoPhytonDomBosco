@@ -71,8 +71,8 @@ export default async function RootLayout({
             </div>
             <MenuLateral variante="lateral" />
             <p className="mt-auto px-3 text-xs text-pretty text-zinc-400 dark:text-zinc-500">
-              Vagas lidas da API a cada acesso, com o que a última coleta
-              gravou.
+              Vagas lidas da API. Uma coleta nova pode levar alguns minutos para
+              aparecer.
             </p>
           </aside>
 

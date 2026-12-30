@@ -23,7 +23,7 @@ pnpm nx seed @entrega-final/api      # carrega as 9 áreas de apps/api/seeds/are
 pnpm dev              # sobe client e api juntos
 ```
 
-O client lê as vagas de `apps/client/src/data/vagas.json`, gerado pelo exportador da API.
+O client lê as vagas de `GET /painel` da API (`API_URL`). Em produção as páginas ficam em cache por 10 minutos e o `/painel` por 5 na CDN, então uma coleta nova demora alguns minutos para aparecer. O `pnpm build` do client também busca o `/painel`: a API precisa estar no ar.
 
 > `pnpm nx migrate` (sem `run`) é o comando do próprio Nx para atualizar pacotes e não chama o target da API; use `pnpm nx run @entrega-final/api:migrate`.
 
@@ -49,7 +49,7 @@ O client lê as vagas de `apps/client/src/data/vagas.json`, gerado pelo exportad
 
 A API está publicada em https://entrega-final-api.vercel.app (o client continua local).
 
-- `apps/api/index.py` é a entrada que a Vercel procura; `apps/api/vercel.json` define o tempo máximo da função e os crons; `apps/api/.vercelignore` deixa `.env`, `.venv` e testes fora do deploy.
+- `apps/api/index.py` é a entrada que a Vercel procura; `apps/api/vercel.json` define a região (`gru1`, São Paulo, perto do banco), o tempo máximo da função e os crons; `apps/api/.vercelignore` deixa `.env`, `.venv` e testes fora do deploy.
 - O projeto da Vercel está ligado ao repositório do GitHub com **Root Directory** = `Entrega_final/apps/api` e faz o deploy sozinho a cada push:
   - push na `main` publica em produção;
   - push em qualquer outro branch (ex.: `dev`) gera um deploy de preview.
