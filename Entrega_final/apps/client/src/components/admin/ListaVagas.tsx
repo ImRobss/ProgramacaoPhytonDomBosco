@@ -97,7 +97,7 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
     // O dia da coleta no horário de Brasília, que é de onde a coleta é feita
     const coleta = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Sao_Paulo',
-    }).format(new Date(retrato.gerado_em));
+    }).format(retrato.gerado_em ? new Date(retrato.gerado_em) : new Date());
     const maisRecente = datas.at(-1) ?? coleta;
     return {
       minimo: datas[0] ?? coleta,

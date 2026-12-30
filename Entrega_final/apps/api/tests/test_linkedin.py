@@ -69,6 +69,22 @@ def test_respeita_limite_de_paginas(pausas):
     assert len(vagas) == 10
 
 
+def test_filtra_pelo_periodo_de_publicacao(pausas):
+    sessao = SessaoFalsa([RespostaFalsa(200, html) for html in PAGINAS])
+
+    buscar_vagas("python", "Brazil", max_paginas=2, session=sessao, periodo="r86400")
+
+    assert [c["f_TPR"] for c in sessao.chamadas] == ["r86400", "r86400"]
+
+
+def test_sem_periodo_nao_manda_o_filtro(pausas):
+    sessao = SessaoFalsa([RespostaFalsa(200, PAGINAS[0])])
+
+    buscar_vagas("python", "Brazil", max_paginas=1, session=sessao)
+
+    assert "f_TPR" not in sessao.chamadas[0]
+
+
 def test_para_no_429_e_devolve_o_que_ja_coletou(pausas):
     sessao = SessaoFalsa([RespostaFalsa(200, PAGINAS[0]), RespostaFalsa(429), RespostaFalsa(200)])
 

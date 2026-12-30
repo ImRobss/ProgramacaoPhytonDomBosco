@@ -34,3 +34,15 @@ def test_carregar_areas_e_idempotente(session):
 
     assert carregar_areas(session) == 0
     assert session.scalar(select(func.count()).select_from(Area)) == 9
+
+
+def test_seed_preenche_as_palavras_chave_sem_sobrescrever_as_editadas(session):
+    carregar_areas(session)
+    dados = session.scalar(select(Area).where(Area.nome == "Dados"))
+    assert "machine learning" in dados.palavras_chave.splitlines()
+
+    dados.palavras_chave = "editada"
+    session.commit()
+    carregar_areas(session)
+
+    assert session.scalar(select(Area).where(Area.nome == "Dados")).palavras_chave == "editada"

@@ -25,8 +25,12 @@ def buscar_vagas(
     max_paginas: int = 5,
     pausa: float = 2.0,
     session: requests.Session | None = None,
+    periodo: str | None = None,
 ) -> list[VagaLinkedin]:
     """Busca vagas no LinkedIn página por página e devolve todas sem repetir.
+
+    periodo filtra pela data de publicação, no formato do LinkedIn: "r86400" = últimas 24h,
+    "r604800" = última semana. Sem ele, vem tudo, ordenado por relevância.
 
     Para quando: atinge max_paginas, uma página vem vazia, o start passa do fim dos
     resultados (o LinkedIn responde 400) ou o LinkedIn responde 429 (muitas requisições).
@@ -39,9 +43,12 @@ def buscar_vagas(
         if pagina > 0:
             time.sleep(pausa)
 
+        parametros = {"keywords": termo, "location": local, "start": start}
+        if periodo:
+            parametros["f_TPR"] = periodo
         resposta = session.get(
             URL_BUSCA,
-            params={"keywords": termo, "location": local, "start": start},
+            params=parametros,
             headers=HEADERS,
             timeout=15,
         )

@@ -14,7 +14,7 @@ import {
   Monograma,
   TituloSecao,
 } from '../../components/admin/ui';
-import { geradoEm, retrato } from '../../lib/dados';
+import { carregarRetrato, formatarGeradoEm } from '../../lib/dados';
 import {
   AREA_NAO_ESPECIFICADA,
   contarPor,
@@ -38,7 +38,9 @@ function linkDaLista(parcial: Partial<Filtros>): string {
   return query ? `/?${query}` : '/';
 }
 
-export default function VisaoGeral() {
+export default async function VisaoGeral() {
+  const retrato = await carregarRetrato();
+  const geradoEm = formatarGeradoEm(retrato);
   const vagas = retrato.vagas;
   const deTi = vagas.filter((v) => v.ti);
   const descartadas = vagas.length - deTi.length;
@@ -53,7 +55,8 @@ export default function VisaoGeral() {
     null,
   ];
   const porModalidade = contarPor(deTi, modalidades, (v) => v.modalidade);
-  const porTermo = contarPor(vagas, retrato.termos, (v) => v.termo);
+  // Vagas sem termo registrado (coletadas antes da migration 0004) ficam fora deste gráfico
+  const porTermo = contarPor(vagas, retrato.termos, (v) => v.termo ?? '');
   const comNivel = deTi.filter((v) => v.nivel !== null).length;
   const comDescricao = vagas.filter((v) => v.detalhe).length;
 
@@ -108,7 +111,7 @@ export default function VisaoGeral() {
         />
         <GraficoBarras
           titulo="Vagas coletadas por termo de busca"
-          descricao="Inclui as descartadas: vendedor e analista financeiro testam o classificador."
+          descricao="Quantas vagas cada termo trouxe. As coletadas antes de a API guardar o termo ficam de fora."
           itens={porTermo.map(({ valor, total }) => ({
             rotulo: valor,
             total,
@@ -187,7 +190,7 @@ function Descartadas({ vagas }: { vagas: Vaga[] }) {
                 <span className="truncate text-xs text-zinc-500 md:text-sm dark:text-zinc-400">
                   <span className="md:hidden">Busca: </span>
                   <span className="text-zinc-700 md:text-zinc-600 dark:text-zinc-300 md:dark:text-zinc-400">
-                    {vaga.termo}
+                    {vaga.termo ?? '—'}
                   </span>
                   {vaga.data && (
                     <span className="md:hidden">

@@ -1,8 +1,7 @@
 import './global.css';
 import Link from 'next/link';
 import { MenuLateral } from '../components/admin/MenuLateral';
-import { StatusApi } from '../components/StatusApi';
-import { geradoEm, retrato } from '../lib/dados';
+import { carregarRetrato, formatarGeradoEm } from '../lib/dados';
 
 export const metadata = {
   title: 'Admin · Vagas de TI',
@@ -46,11 +45,12 @@ function Marca({ compacta = false }: { compacta?: boolean }) {
   );
 }
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const retrato = await carregarRetrato();
   const totalVagas = retrato.vagas.length;
 
   return (
@@ -71,8 +71,8 @@ export default function RootLayout({
             </div>
             <MenuLateral variante="lateral" />
             <p className="mt-auto px-3 text-xs text-pretty text-zinc-400 dark:text-zinc-500">
-              Dados estáticos da última coleta do scraper. Rode o exportador
-              para atualizar.
+              Vagas lidas da API a cada acesso, com o que a última coleta
+              gravou.
             </p>
           </aside>
 
@@ -88,12 +88,11 @@ export default function RootLayout({
                 <p className="hidden min-w-0 truncate text-sm text-zinc-500 lg:block dark:text-zinc-400">
                   Coleta do LinkedIn ({retrato.local}) em{' '}
                   <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                    {geradoEm}
+                    {formatarGeradoEm(retrato)}
                   </span>
                   {' · '}
                   {totalVagas} vagas
                 </p>
-                <StatusApi />
               </div>
             </header>
 

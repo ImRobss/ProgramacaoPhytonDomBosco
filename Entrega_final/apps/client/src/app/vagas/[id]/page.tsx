@@ -22,17 +22,16 @@ import {
   nomeNivel,
   TituloSecao,
 } from '../../../components/admin/ui';
-import { retrato } from '../../../lib/dados';
+import { carregarRetrato } from '../../../lib/dados';
 import { buscarVaga, formatarData, type Vaga } from '../../../lib/vagas';
 
-// Uma página estática por vaga de TI; descartadas e ids desconhecidos dão 404.
-// As descartadas aparecem só na visão geral.
-export const dynamicParams = false;
-
-const vagasDeTi = retrato.vagas.filter((vaga) => vaga.ti);
-
-export function generateStaticParams() {
-  return vagasDeTi.map((vaga) => ({ id: vaga.linkedin_id }));
+// Descartadas e ids desconhecidos dão 404; as descartadas aparecem só na visão geral
+async function carregarVagasDeTi() {
+  const retrato = await carregarRetrato();
+  return {
+    retrato,
+    vagasDeTi: retrato.vagas.filter((vaga) => vaga.ti),
+  };
 }
 
 export async function generateMetadata({
@@ -40,6 +39,7 @@ export async function generateMetadata({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { vagasDeTi } = await carregarVagasDeTi();
   const vaga = buscarVaga(vagasDeTi, (await params).id);
   return { title: vaga ? `${vaga.titulo} · Admin` : 'Vaga não encontrada' };
 }
@@ -49,6 +49,7 @@ export default async function PaginaVaga({
 }: {
   params: Promise<{ id: string }>;
 }) {
+  const { retrato, vagasDeTi } = await carregarVagasDeTi();
   const vaga = buscarVaga(vagasDeTi, (await params).id);
   if (!vaga) notFound();
 
@@ -107,12 +108,18 @@ export default async function PaginaVaga({
             />
             <dl className="mt-4">
               <Campo rotulo="Termo de busca" lateral>
-                <Link
-                  href={`/?termo=${encodeURIComponent(vaga.termo)}`}
-                  className={`rounded-sm font-medium text-blue-600 hover:underline dark:text-blue-400 ${FOCO}`}
-                >
-                  “{vaga.termo}”
-                </Link>
+                {vaga.termo ? (
+                  <Link
+                    href={`/?termo=${encodeURIComponent(vaga.termo)}`}
+                    className={`rounded-sm font-medium text-blue-600 hover:underline dark:text-blue-400 ${FOCO}`}
+                  >
+                    “{vaga.termo}”
+                  </Link>
+                ) : (
+                  <span className="text-zinc-400 dark:text-zinc-500">
+                    Não registrado (coletada antes de a API guardar o termo)
+                  </span>
+                )}
               </Campo>
               <Campo rotulo="Local da busca" lateral>
                 {retrato.local}
@@ -252,18 +259,10 @@ function SobreAVaga({ vaga }: { vaga: Vaga }) {
             />
           </TextoExpansivel>
         </div>
-      ) : vaga.detalhe === null ? (
-        <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          O LinkedIn não devolveu a descrição desta vaga. Ela pode ter sido
-          encerrada ou removida.
-        </p>
       ) : (
         <p className="mt-2 text-sm text-zinc-500 dark:text-zinc-400">
-          A descrição ainda não foi coletada. Em <code>apps/api</code>, rode{' '}
-          <code className="rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-xs break-all dark:bg-zinc-800">
-            uv run python -m app.scraper.exportar ../client/src/data/vagas.json
-            --so-detalhes
-          </code>
+          A coleta guarda só os dados do card da busca, sem a descrição. Use o
+          botão “Abrir no LinkedIn” para ler o texto completo.
         </p>
       )}
     </section>

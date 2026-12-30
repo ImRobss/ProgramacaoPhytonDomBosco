@@ -1,16 +1,17 @@
 import { Suspense } from 'react';
 import { ListaVagas } from '../components/admin/ListaVagas';
 import { CabecalhoPagina, CARTAO } from '../components/admin/ui';
-import { retrato } from '../lib/dados';
+import { carregarRetrato } from '../lib/dados';
 
-export default function Index() {
+export default async function Index() {
+  const retrato = await carregarRetrato();
+
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
       <CabecalhoPagina
         titulo="Vagas"
         descricao="Tudo o que o scraper coletou, já classificado por área, nível e modalidade. Toque numa vaga para ver os detalhes."
       />
-      {/* useSearchParams exige um Suspense em volta para a página continuar estática */}
       <Suspense fallback={<EsqueletoLista />}>
         <ListaVagas retrato={retrato} />
       </Suspense>

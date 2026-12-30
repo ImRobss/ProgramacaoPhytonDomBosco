@@ -19,6 +19,7 @@ def test_vaga_relaciona_empresa_area_e_coleta(session):
     area = Area(nome="Backend")
     coleta = Coleta(fonte="vagas.com")
     vaga = Vaga(
+        linkedin_id="1",
         titulo="Dev Python",
         url="https://exemplo.com/vaga/1",
         nivel=Nivel.JUNIOR,
@@ -49,6 +50,7 @@ def test_coleta_comeca_pendente_e_sem_vagas(session):
 def test_enums_sao_gravados_pelo_valor(session):
     session.add(
         Vaga(
+            linkedin_id="2",
             titulo="Dev",
             url="https://exemplo.com/vaga/2",
             nivel=Nivel.SENIOR,
