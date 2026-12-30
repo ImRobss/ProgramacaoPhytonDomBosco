@@ -23,7 +23,7 @@ pnpm nx seed @entrega-final/api      # carrega as 9 áreas de apps/api/seeds/are
 pnpm dev              # sobe client e api juntos
 ```
 
-O client lê as vagas de `GET /painel` da API (`API_URL`). Em produção as páginas ficam em cache por 10 minutos e o `/painel` por 5 na CDN, então uma coleta nova demora alguns minutos para aparecer. O `pnpm build` do client também busca o `/painel`: a API precisa estar no ar.
+O client lê as vagas da API (`API_URL`). A lista carrega 20 por vez de `GET /painel/vagas`, que também filtra, ordena e conta; no navegador ela passa por `/api/vagas`, um rewrite do Next. O cabeçalho usa `GET /painel/resumo`; o detalhe da vaga e a visão geral usam o `GET /painel` completo. Em produção as páginas ficam em cache por 10 minutos e as respostas da API por 5 na CDN, então uma coleta nova demora alguns minutos para aparecer. O `pnpm build` do client também busca na API: a API precisa estar no ar.
 
 > `pnpm nx migrate` (sem `run`) é o comando do próprio Nx para atualizar pacotes e não chama o target da API; use `pnpm nx run @entrega-final/api:migrate`.
 

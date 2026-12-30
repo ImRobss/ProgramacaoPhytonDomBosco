@@ -1,10 +1,13 @@
 import { Suspense } from 'react';
 import { ListaVagas } from '../components/admin/ListaVagas';
 import { CabecalhoPagina, CARTAO } from '../components/admin/ui';
-import { carregarRetrato } from '../lib/dados';
+import { carregarPrimeiraPagina, carregarResumo } from '../lib/dados';
 
 export default async function Index() {
-  const retrato = await carregarRetrato();
+  const [resumo, primeiraPagina] = await Promise.all([
+    carregarResumo(),
+    carregarPrimeiraPagina(),
+  ]);
 
   return (
     <div className="mx-auto flex max-w-5xl flex-col gap-6">
@@ -13,7 +16,7 @@ export default async function Index() {
         descricao="Tudo o que o scraper coletou, já classificado por área, nível e modalidade. Toque numa vaga para ver os detalhes."
       />
       <Suspense fallback={<EsqueletoLista />}>
-        <ListaVagas retrato={retrato} />
+        <ListaVagas resumo={resumo} primeiraPagina={primeiraPagina} />
       </Suspense>
     </div>
   );

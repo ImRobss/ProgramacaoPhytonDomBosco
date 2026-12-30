@@ -1,9 +1,7 @@
 import {
-  AREA_NAO_ESPECIFICADA,
   buscarVaga,
   contarPor,
   FILTROS_INICIAIS,
-  filtrarVagas,
   filtrosDaUrl,
   filtrosParaUrl,
   formatarData,
@@ -63,126 +61,11 @@ const VAGAS = [
 
 const titulos = (vagas: Vaga[]) => vagas.map((v) => v.titulo);
 
-describe('filtrarVagas', () => {
-  it('nunca devolve as vagas descartadas', () => {
-    expect(filtrarVagas(VAGAS, FILTROS_INICIAIS)).toHaveLength(3);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, termo: 'financeiro' }),
-    ).toHaveLength(0);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, busca: 'financeiro' }),
-    ).toHaveLength(0);
-  });
-
-  it('vaga de TI sem área definida aparece na lista', () => {
-    const comGeral = [...VAGAS, vaga({ titulo: 'Estágio em TI', area: null })];
-
-    expect(titulos(filtrarVagas(comGeral, FILTROS_INICIAIS))).toContain(
-      'Estágio em TI',
-    );
-    expect(
-      titulos(
-        filtrarVagas(comGeral, {
-          ...FILTROS_INICIAIS,
-          area: AREA_NAO_ESPECIFICADA,
-        }),
-      ),
-    ).toEqual(['Estágio em TI']);
-    expect(titulos(vagasDescartadas(comGeral))).toEqual([
-      'Analista Financeiro',
-    ]);
-  });
-
-  it('as descartadas ficam separadas para a visão geral', () => {
-    expect(titulos(vagasDescartadas(VAGAS))).toEqual(['Analista Financeiro']);
-  });
-
-  it('filtra por área, nível, modalidade e termo de busca', () => {
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, area: 'Frontend' }),
-    ).toHaveLength(1);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, nivel: 'senior' }),
-    ).toHaveLength(1);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, modalidade: 'remoto' }),
-    ).toHaveLength(1);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, termo: 'front' }),
-    ).toHaveLength(1);
-    expect(
-      filtrarVagas(VAGAS, {
-        ...FILTROS_INICIAIS,
-        area: 'Frontend',
-        nivel: 'senior',
-      }),
-    ).toHaveLength(0);
-  });
-
-  it('busca no título, empresa e local sem diferenciar acentos e maiúsculas', () => {
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, busca: 'senior' }),
-    ).toHaveLength(1);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, busca: 'dados sa' }),
-    ).toHaveLength(1);
-    expect(
-      filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, busca: 'SAO PAULO' }),
-    ).toHaveLength(3);
-  });
-
-  it('ordena por data, com as vagas sem data no fim', () => {
-    expect(
-      titulos(filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, ordem: 'recentes' })),
-    ).toEqual([
-      'Desenvolvedor React Pleno',
-      'Desenvolvedor Python Sênior',
-      'Engenheiro de Dados',
-    ]);
-    expect(
-      titulos(filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, ordem: 'antigas' })),
-    ).toEqual([
-      'Desenvolvedor Python Sênior',
-      'Desenvolvedor React Pleno',
-      'Engenheiro de Dados',
-    ]);
-  });
-
-  it('ordena por título', () => {
-    expect(
-      titulos(filtrarVagas(VAGAS, { ...FILTROS_INICIAIS, ordem: 'titulo' })),
-    ).toEqual([
-      'Desenvolvedor Python Sênior',
-      'Desenvolvedor React Pleno',
-      'Engenheiro de Dados',
-    ]);
-  });
+it('as descartadas ficam separadas para a visão geral', () => {
+  expect(titulos(vagasDescartadas(VAGAS))).toEqual(['Analista Financeiro']);
 });
 
 describe('busca na descrição', () => {
-  const comDescricao = [
-    vaga({
-      titulo: 'Desenvolvedor Backend',
-      detalhe: {
-        descricao_html: '<p>Usamos Docker e Kubernetes</p>',
-        descricao_texto: 'Usamos Docker e Kubernetes',
-        criterios: [],
-        candidatos: null,
-        publicada_ha: null,
-      },
-    }),
-    vaga({ titulo: 'Desenvolvedor Java' }),
-  ];
-
-  it('só procura na descrição quando a opção está ligada', () => {
-    const filtros = { ...FILTROS_INICIAIS, busca: 'docker' };
-
-    expect(filtrarVagas(comDescricao, filtros)).toHaveLength(0);
-    expect(
-      titulos(filtrarVagas(comDescricao, { ...filtros, naDescricao: true })),
-    ).toEqual(['Desenvolvedor Backend']);
-  });
-
   it('vai e volta pela URL', () => {
     const filtros = { ...FILTROS_INICIAIS, busca: 'docker', naDescricao: true };
 
@@ -287,30 +170,6 @@ describe('partesDestacadas', () => {
 });
 
 describe('filtro por data de publicação', () => {
-  const datas = [
-    vaga({ titulo: 'A', data: '2026-10-01' }),
-    vaga({ titulo: 'B', data: '2026-10-15' }),
-    vaga({ titulo: 'C', data: '2026-10-26' }),
-    vaga({ titulo: 'Sem data', data: null }),
-  ];
-  const titulos = (de: string | null, ate: string | null) =>
-    filtrarVagas(datas, { ...FILTROS_INICIAIS, de, ate, ordem: 'titulo' }).map(
-      (v) => v.titulo,
-    );
-
-  it('um dia só', () => {
-    expect(titulos('2026-10-15', '2026-10-15')).toEqual(['B']);
-  });
-
-  it('um período, com as duas pontas incluídas', () => {
-    expect(titulos('2026-10-01', '2026-10-15')).toEqual(['A', 'B']);
-  });
-
-  it('sem filtro de data, vagas sem data continuam aparecendo', () => {
-    expect(titulos(null, null)).toContain('Sem data');
-    expect(titulos('2026-01-01', '2026-12-31')).not.toContain('Sem data');
-  });
-
   it('vai e volta pela URL e corrige o intervalo invertido', () => {
     const filtros = filtrosDaUrl(
       new URLSearchParams('de=2026-10-26&ate=2026-10-01'),
@@ -319,5 +178,7 @@ describe('filtro por data de publicação', () => {
     expect(filtrosParaUrl(filtros)).toBe('de=2026-10-01&ate=2026-10-26');
     expect(temFiltroAtivo(filtros)).toBe(true);
     expect(filtrosDaUrl(new URLSearchParams('de=ontem')).de).toBeNull();
+    expect(filtrosDaUrl(new URLSearchParams('de=2026-02-31')).de).toBeNull();
+    expect(filtrosDaUrl(new URLSearchParams('de=2026-13-01')).de).toBeNull();
   });
 });

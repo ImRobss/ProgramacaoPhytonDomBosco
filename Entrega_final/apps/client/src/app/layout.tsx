@@ -1,7 +1,7 @@
 import './global.css';
 import Link from 'next/link';
 import { MenuLateral } from '../components/admin/MenuLateral';
-import { carregarRetrato, formatarGeradoEm } from '../lib/dados';
+import { carregarResumo, formatarGeradoEm } from '../lib/dados';
 
 export const metadata = {
   title: 'Admin · Vagas de TI',
@@ -50,8 +50,7 @@ export default async function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const retrato = await carregarRetrato();
-  const totalVagas = retrato.vagas.length;
+  const resumo = await carregarResumo();
 
   return (
     <html lang="pt-BR">
@@ -86,12 +85,12 @@ export default async function RootLayout({
                   </div>
                 </div>
                 <p className="hidden min-w-0 truncate text-sm text-zinc-500 lg:block dark:text-zinc-400">
-                  Coleta do LinkedIn ({retrato.local}) em{' '}
+                  Coleta do LinkedIn ({resumo.local}) em{' '}
                   <span className="font-medium text-zinc-700 dark:text-zinc-300">
-                    {formatarGeradoEm(retrato)}
+                    {formatarGeradoEm(resumo)}
                   </span>
                   {' · '}
-                  {totalVagas} vagas
+                  {resumo.total_vagas} vagas
                 </p>
               </div>
             </header>

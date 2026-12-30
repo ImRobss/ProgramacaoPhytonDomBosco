@@ -44,6 +44,38 @@ export interface Retrato {
   vagas: Vaga[];
 }
 
+/** GET /painel/resumo */
+export interface Resumo {
+  /** Fim da última coleta concluída; null = nenhuma ainda */
+  gerado_em: string | null;
+  local: string;
+  total_vagas: number;
+  termos: string[];
+  areas: string[];
+  data_minima: string | null;
+  data_maxima: string | null;
+}
+
+/** Vagas por opção de cada filtro, com os outros filtros aplicados. '' = vaga sem esse valor */
+export interface Contagens {
+  area: Record<string, number>;
+  nivel: Record<string, number>;
+  modalidade: Record<string, number>;
+  termo: Record<string, number>;
+  /** Por dia de publicação (AAAA-MM-DD) */
+  dias: Record<string, number>;
+}
+
+/** GET /painel/vagas, que filtra e ordena na API */
+export interface PaginaVagas {
+  vagas: Vaga[];
+  total: number;
+  pagina: number;
+  por_pagina: number;
+  /** Só vem na primeira página */
+  contagens: Contagens | null;
+}
+
 export const NOMES_NIVEL: Record<Nivel, string> = {
   estagio: 'Estágio',
   junior: 'Júnior',
@@ -147,55 +179,8 @@ export function vagasDescartadas(vagas: Vaga[]): Vaga[] {
   return vagas.filter((vaga) => !vaga.ti);
 }
 
-/** Filtra e ordena as vagas de TI; as descartadas nunca entram. */
-export function filtrarVagas(vagas: Vaga[], filtros: Filtros): Vaga[] {
-  const busca = normalizar(filtros.busca.trim());
-
-  const filtradas = vagas.filter((vaga) => {
-    // Regra do painel: vaga descartada pelo classificador não aparece na lista de vagas,
-    // só na visão geral
-    if (!vaga.ti) return false;
-    if (filtros.area === AREA_NAO_ESPECIFICADA) {
-      if (vaga.area !== null) return false;
-    } else if (filtros.area && vaga.area !== filtros.area) {
-      return false;
-    }
-    if (filtros.nivel && vaga.nivel !== filtros.nivel) return false;
-    if (filtros.modalidade && vaga.modalidade !== filtros.modalidade)
-      return false;
-    if (filtros.termo && vaga.termo !== filtros.termo) return false;
-    if (filtros.de || filtros.ate) {
-      // Datas ISO comparam certo como texto; vaga sem data não entra num filtro por data
-      if (!vaga.data) return false;
-      if (filtros.de && vaga.data < filtros.de) return false;
-      if (filtros.ate && vaga.data > filtros.ate) return false;
-    }
-    if (!busca) return true;
-    const campos = [vaga.titulo, vaga.empresa, vaga.local];
-    if (filtros.naDescricao) campos.push(vaga.detalhe?.descricao_texto ?? null);
-    const texto = normalizar(campos.filter(Boolean).join(' '));
-    return texto.includes(busca);
-  });
-
-  return ordenar(filtradas, filtros.ordem);
-}
-
-function ordenar(vagas: Vaga[], ordem: Ordem): Vaga[] {
-  const copia = [...vagas];
-  if (ordem === 'titulo') {
-    return copia.sort((a, b) => a.titulo.localeCompare(b.titulo, 'pt-BR'));
-  }
-  // Vagas sem data vão para o fim nas duas ordens por data
-  const sinal = ordem === 'recentes' ? -1 : 1;
-  return copia.sort((a, b) => {
-    if (a.data === b.data) return 0;
-    if (a.data === null) return 1;
-    if (b.data === null) return -1;
-    return a.data < b.data ? -sinal : sinal;
-  });
-}
-
-// Os filtros ficam na URL (?area=Backend&nivel=senior) para sobreviverem à ida e volta do detalhe
+// Os filtros ficam na URL (?area=Backend&nivel=senior), com os mesmos nomes dos parâmetros de
+// GET /painel/vagas, para sobreviverem à ida e volta do detalhe
 // e para um link já abrir filtrado. Só os valores diferentes do padrão aparecem na URL.
 
 function valorValido<T extends string>(
@@ -208,7 +193,13 @@ function valorValido<T extends string>(
 }
 
 function dataValida(valor: string | null): string | null {
-  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : null;
+  if (!valor || !/^\d{4}-\d{2}-\d{2}$/.test(valor)) return null;
+  // Dia que não existe (2026-02-31): o Date "corrige" para outro dia ou fica inválido
+  const data = new Date(`${valor}T00:00:00Z`);
+  return !Number.isNaN(data.getTime()) &&
+    data.toISOString().slice(0, 10) === valor
+    ? valor
+    : null;
 }
 
 export function filtrosDaUrl(params: URLSearchParams): Filtros {

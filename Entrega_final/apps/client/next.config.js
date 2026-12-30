@@ -2,8 +2,12 @@
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  // Next.js options go here
-  // See: https://nextjs.org/docs/app/api-reference/config/next-config-js
+  // A lista busca as próximas páginas pelo navegador. Passando pelo endereço do próprio site não
+  // depende do CORS da API, então funciona também nos links de prévia da Vercel.
+  async rewrites() {
+    const api = process.env.API_URL ?? 'http://localhost:8000';
+    return [{ source: '/api/vagas', destination: `${api}/painel/vagas` }];
+  },
 };
 
 module.exports = nextConfig;

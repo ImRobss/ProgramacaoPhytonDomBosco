@@ -6,7 +6,6 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AREA_NAO_ESPECIFICADA,
   FILTROS_INICIAIS,
-  filtrarVagas,
   filtrosDaUrl,
   filtrosParaUrl,
   formatarData,
@@ -18,10 +17,12 @@ import {
   NOMES_NIVEL,
   NOMES_ORDEM,
   type Ordem,
-  type Retrato,
+  type PaginaVagas,
+  type Resumo,
   temFiltroAtivo,
   type Vaga,
 } from '../../lib/vagas';
+import { useListaVagas } from '../../lib/listaVagas';
 import { CHAVE_ULTIMA_LISTA, CHAVE_VEIO_DA_LISTA } from './BotaoVoltar';
 import { FiltroData } from './FiltroData';
 import { Seletor } from './Seletor';
@@ -42,11 +43,14 @@ import {
   Monograma,
 } from './ui';
 
-export const TAMANHO_DA_PAGINA = 20;
-
-const CHAVE_QUANTIDADE = 'lista-vagas:quantidade:';
-
-export function ListaVagas({ retrato }: { retrato: Retrato }) {
+export function ListaVagas({
+  resumo,
+  primeiraPagina,
+}: {
+  resumo: Resumo;
+  /** A lista sem filtros, que já vem pronta do servidor */
+  primeiraPagina: PaginaVagas;
+}) {
   const router = useRouter();
   const params = useSearchParams();
   const filtros = useMemo(
@@ -65,55 +69,38 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
   const atualizar = (parcial: Partial<Filtros>) =>
     irPara({ ...filtros, ...parcial });
 
-  const visiveis = useMemo(
-    () => filtrarVagas(retrato.vagas, filtros),
-    [retrato.vagas, filtros],
-  );
-  // Termos que só trouxeram vagas descartadas (vendedor...) não servem de filtro aqui
-  const termosComVagas = useMemo(
-    () =>
-      retrato.termos.filter((termo) =>
-        retrato.vagas.some((v) => v.termo === termo && v.ti),
-      ),
-    [retrato],
-  );
+  const lista = useListaVagas(consulta, primeiraPagina);
+  const { vagas, total, contagens } = lista;
   // Para o calendário: vagas por dia com os outros filtros, ignorando o de data
-  const vagasPorDia = useMemo(() => {
-    const mapa = new Map<string, number>();
-    for (const v of filtrarVagas(retrato.vagas, {
-      ...filtros,
-      de: null,
-      ate: null,
-    })) {
-      if (v.data) mapa.set(v.data, (mapa.get(v.data) ?? 0) + 1);
-    }
-    return mapa;
-  }, [retrato.vagas, filtros]);
+  const vagasPorDia = useMemo(
+    () => new Map(Object.entries(contagens?.dias ?? {})),
+    [contagens],
+  );
   const limitesDatas = useMemo(() => {
-    const datas = retrato.vagas
-      .map((v) => v.data)
-      .filter((d): d is string => d !== null)
-      .sort();
     // O dia da coleta no horário de Brasília, que é de onde a coleta é feita
     const coleta = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'America/Sao_Paulo',
-    }).format(retrato.gerado_em ? new Date(retrato.gerado_em) : new Date());
-    const maisRecente = datas.at(-1) ?? coleta;
+    }).format(resumo.gerado_em ? new Date(resumo.gerado_em) : new Date());
+    const maisRecente = resumo.data_maxima ?? coleta;
     return {
-      minimo: datas[0] ?? coleta,
+      minimo: resumo.data_minima ?? coleta,
       referencia: maisRecente > coleta ? maisRecente : coleta,
     };
-  }, [retrato]);
-  const contar = (parcial: Partial<Filtros>) =>
-    filtrarVagas(retrato.vagas, { ...filtros, ...parcial }).length;
-  const quantidade = useQuantidadeCarregada(consulta);
-  const exibidas = visiveis.slice(0, quantidade.valor);
-  const temMais = exibidas.length < visiveis.length;
+  }, [resumo]);
+  // Sem as contagens ainda, o seletor abre sem os números em vez de mostrar tudo zerado
+  const contagemDe = (filtro: 'area' | 'nivel' | 'modalidade' | 'termo') => {
+    if (!contagens) return undefined;
+    const porValor = contagens[filtro];
+    return (valor: string | null) =>
+      valor === null
+        ? Object.values(porValor).reduce((soma, n) => soma + n, 0)
+        : (porValor[valor === AREA_NAO_ESPECIFICADA ? '' : valor] ?? 0);
+  };
   const campoBusca = useAtalhoDeBusca();
   const sentinela = useRolagemInfinita(
-    temMais,
-    exibidas.length,
-    quantidade.carregarMais,
+    lista.temMais && !lista.carregandoMais && !lista.falhouMais,
+    lista.pagina,
+    lista.carregarMais,
   );
 
   // O detalhe usa isso para voltar para esta mesma lista (veja BotaoVoltar)
@@ -204,11 +191,11 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
             rotulo="Área"
             valor={filtros.area}
             opcoes={{
-              ...Object.fromEntries(retrato.areas.map((a) => [a, a])),
+              ...Object.fromEntries(resumo.areas.map((a) => [a, a])),
               [AREA_NAO_ESPECIFICADA]: NOME_AREA_NAO_ESPECIFICADA,
             }}
             vazio="Todas as áreas"
-            contagem={(v) => contar({ area: v })}
+            contagem={contagemDe('area')}
             aoMudar={(v) => atualizar({ area: v })}
           />
           <Seletor
@@ -216,7 +203,7 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
             valor={filtros.nivel}
             opcoes={NOMES_NIVEL}
             vazio="Todos os níveis"
-            contagem={(v) => contar({ nivel: v as Nivel | null })}
+            contagem={contagemDe('nivel')}
             aoMudar={(v) => atualizar({ nivel: v as Nivel | null })}
           />
           <Seletor
@@ -224,15 +211,15 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
             valor={filtros.modalidade}
             opcoes={NOMES_MODALIDADE}
             vazio="Todas as modalidades"
-            contagem={(v) => contar({ modalidade: v as Modalidade | null })}
+            contagem={contagemDe('modalidade')}
             aoMudar={(v) => atualizar({ modalidade: v as Modalidade | null })}
           />
           <Seletor
             rotulo="Termo de busca"
             valor={filtros.termo}
-            opcoes={Object.fromEntries(termosComVagas.map((t) => [t, t]))}
+            opcoes={Object.fromEntries(resumo.termos.map((t) => [t, t]))}
             vazio="Todos os termos"
-            contagem={(v) => contar({ termo: v })}
+            contagem={contagemDe('termo')}
             aoMudar={(v) => atualizar({ termo: v })}
           />
           <FiltroData
@@ -260,10 +247,13 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
           aria-live="polite"
           className="text-sm text-zinc-500 dark:text-zinc-400"
         >
-          {visiveis.length === 1
-            ? '1 vaga encontrada'
-            : `${visiveis.length} vagas encontradas`}
-          {visiveis.length > 0 && ` · mostrando ${exibidas.length}`}
+          {lista.falhou
+            ? 'Não foi possível buscar as vagas'
+            : lista.carregando || lista.atualizando
+              ? 'Buscando vagas…'
+              : `${total === 1 ? '1 vaga encontrada' : `${total} vagas encontradas`}${
+                  total > 0 ? ` · mostrando ${vagas.length}` : ''
+                }`}
         </p>
         <Seletor
           rotulo="Ordenar"
@@ -277,8 +267,37 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
         />
       </div>
 
-      <div className={`${CARTAO} overflow-hidden`}>
-        {visiveis.length === 0 ? (
+      <div
+        aria-busy={lista.carregando || lista.atualizando}
+        className={`${CARTAO} overflow-hidden transition-opacity ${lista.atualizando ? 'opacity-60' : ''}`}
+      >
+        {lista.falhou ? (
+          <div className="flex flex-col items-center px-6 py-16 text-center sm:py-20">
+            <p className="font-medium text-zinc-900 dark:text-zinc-100">
+              Não foi possível buscar as vagas.
+            </p>
+            <p className="mt-1 max-w-sm text-sm text-pretty text-zinc-500 dark:text-zinc-400">
+              Confira sua conexão. Se ela estiver boa, a API pode estar fora do
+              ar.
+            </p>
+            <button
+              type="button"
+              onClick={lista.tentarDeNovo}
+              className={`${BOTAO_SECUNDARIO} mt-5`}
+            >
+              Tentar de novo
+            </button>
+          </div>
+        ) : lista.carregando ? (
+          <div className="flex flex-col gap-6 px-4 py-5 motion-safe:animate-pulse sm:px-5">
+            {Array.from({ length: 6 }, (_, i) => (
+              <div
+                key={i}
+                className="h-14 rounded-xl bg-zinc-100 dark:bg-zinc-800"
+              />
+            ))}
+          </div>
+        ) : vagas.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-16 text-center sm:py-20">
             <span className="flex size-14 items-center justify-center rounded-2xl bg-zinc-100 text-zinc-400 dark:bg-zinc-800 dark:text-zinc-500">
               <IconeLupaVazia className="size-7" />
@@ -306,7 +325,7 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
             aria-label="Vagas"
             className="divide-y divide-zinc-100 dark:divide-zinc-800"
           >
-            {exibidas.map((vaga) => (
+            {vagas.map((vaga) => (
               <LinhaVaga
                 key={vaga.linkedin_id}
                 vaga={vaga}
@@ -316,17 +335,27 @@ export function ListaVagas({ retrato }: { retrato: Retrato }) {
           </ul>
         )}
 
-        {temMais && (
+        {lista.temMais && (
           <div
             ref={sentinela}
             className="border-t border-zinc-100 p-3 text-center dark:border-zinc-800"
           >
+            {lista.falhouMais && (
+              <p role="alert" className="pb-2 text-sm text-zinc-500">
+                Não foi possível carregar mais vagas.
+              </p>
+            )}
             <button
               type="button"
-              onClick={quantidade.carregarMais}
+              onClick={lista.carregarMais}
+              disabled={lista.carregandoMais}
               className="h-10 w-full rounded-xl px-4 text-sm font-medium text-zinc-600 hover:bg-zinc-50 sm:w-auto dark:text-zinc-400 dark:hover:bg-zinc-800"
             >
-              Carregar mais vagas
+              {lista.carregandoMais
+                ? 'Carregando…'
+                : lista.falhouMais
+                  ? 'Tentar de novo'
+                  : 'Carregar mais vagas'}
             </button>
           </div>
         )}
@@ -419,55 +448,6 @@ function marcarQueVeioDaLista(id: string) {
     sessionStorage.setItem(CHAVE_VEIO_DA_LISTA, id);
   } catch {
     // Sem sessionStorage: o botão de voltar só segue o link
-  }
-}
-
-/**
- * Quantas vagas já foram carregadas na lista. Fica guardado na sessão por combinação de
- * filtros, para que ao voltar do detalhe a lista tenha o mesmo tamanho e o navegador consiga
- * restaurar a posição da rolagem.
- */
-function useQuantidadeCarregada(consulta: string) {
-  const [estado, setEstado] = useState({ consulta, valor: TAMANHO_DA_PAGINA });
-
-  // Filtros mudaram: volta para a primeira página (ou para o que estava salvo na sessão)
-  if (estado.consulta !== consulta) {
-    setEstado({ consulta, valor: lerSessao(consulta) ?? TAMANHO_DA_PAGINA });
-  }
-
-  // Na montagem lê a sessão aqui, e não no useState, para o HTML do servidor bater com o do client
-  useEffect(() => {
-    const salvo = lerSessao(estado.consulta);
-    if (salvo) setEstado((atual) => ({ ...atual, valor: salvo }));
-  }, []);
-
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(
-        CHAVE_QUANTIDADE + estado.consulta,
-        String(estado.valor),
-      );
-    } catch {
-      // Sem sessionStorage (modo privado, testes): só não lembra o tamanho da lista
-    }
-  }, [estado]);
-
-  return {
-    valor: estado.valor,
-    carregarMais: () =>
-      setEstado((atual) => ({
-        ...atual,
-        valor: atual.valor + TAMANHO_DA_PAGINA,
-      })),
-  };
-}
-
-function lerSessao(consulta: string): number | null {
-  try {
-    const salvo = Number(sessionStorage.getItem(CHAVE_QUANTIDADE + consulta));
-    return salvo > 0 ? salvo : null;
-  } catch {
-    return null;
   }
 }
 
