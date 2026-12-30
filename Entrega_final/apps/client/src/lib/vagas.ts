@@ -74,6 +74,10 @@ export interface Filtros {
   nivel: Nivel | null;
   modalidade: Modalidade | null;
   termo: string | null;
+  /** Publicada a partir deste dia (AAAA-MM-DD), inclusive */
+  de: string | null;
+  /** Publicada até este dia (AAAA-MM-DD), inclusive. Igual a `de` = um dia só */
+  ate: string | null;
   ordem: Ordem;
   /** A busca também procura no texto completo da descrição */
   naDescricao: boolean;
@@ -85,6 +89,8 @@ export const FILTROS_INICIAIS: Filtros = {
   nivel: null,
   modalidade: null,
   termo: null,
+  de: null,
+  ate: null,
   ordem: 'recentes',
   naDescricao: false,
 };
@@ -95,6 +101,43 @@ export function normalizar(texto: string): string {
     .normalize('NFD')
     .replace(/\p{Diacritic}/gu, '')
     .toLowerCase();
+}
+
+/**
+ * Divide o texto nos trechos que batem com a busca, comparando como a busca compara
+ * (sem acentos e sem maiúsculas), mas devolvendo o texto original para exibir.
+ */
+export function partesDestacadas(
+  texto: string,
+  busca: string,
+): { texto: string; destaque: boolean }[] {
+  const alvo = normalizar(busca.trim());
+  if (!alvo) return [{ texto, destaque: false }];
+
+  // Cada posição do texto normalizado aponta para o caractere original que a gerou
+  let normal = '';
+  const origem: number[] = [];
+  for (let i = 0; i < texto.length; i++) {
+    const n = normalizar(texto[i]);
+    for (let j = 0; j < n.length; j++) origem.push(i);
+    normal += n;
+  }
+
+  const partes: { texto: string; destaque: boolean }[] = [];
+  let cursor = 0;
+  let achado = normal.indexOf(alvo);
+  while (achado !== -1) {
+    const inicio = origem[achado];
+    const fim = origem[achado + alvo.length - 1] + 1;
+    if (inicio > cursor)
+      partes.push({ texto: texto.slice(cursor, inicio), destaque: false });
+    partes.push({ texto: texto.slice(inicio, fim), destaque: true });
+    cursor = fim;
+    achado = normal.indexOf(alvo, achado + alvo.length);
+  }
+  if (cursor < texto.length)
+    partes.push({ texto: texto.slice(cursor), destaque: false });
+  return partes.length ? partes : [{ texto, destaque: false }];
 }
 
 /** Vagas que o classificador não reconheceu como TI. Aparecem só na visão geral. */
@@ -119,6 +162,12 @@ export function filtrarVagas(vagas: Vaga[], filtros: Filtros): Vaga[] {
     if (filtros.modalidade && vaga.modalidade !== filtros.modalidade)
       return false;
     if (filtros.termo && vaga.termo !== filtros.termo) return false;
+    if (filtros.de || filtros.ate) {
+      // Datas ISO comparam certo como texto; vaga sem data não entra num filtro por data
+      if (!vaga.data) return false;
+      if (filtros.de && vaga.data < filtros.de) return false;
+      if (filtros.ate && vaga.data > filtros.ate) return false;
+    }
     if (!busca) return true;
     const campos = [vaga.titulo, vaga.empresa, vaga.local];
     if (filtros.naDescricao) campos.push(vaga.detalhe?.descricao_texto ?? null);
@@ -156,7 +205,15 @@ function valorValido<T extends string>(
     : null;
 }
 
+function dataValida(valor: string | null): string | null {
+  return valor && /^\d{4}-\d{2}-\d{2}$/.test(valor) ? valor : null;
+}
+
 export function filtrosDaUrl(params: URLSearchParams): Filtros {
+  let de = dataValida(params.get('de'));
+  let ate = dataValida(params.get('ate'));
+  // Link com o intervalo invertido: troca em vez de não mostrar nada
+  if (de && ate && de > ate) [de, ate] = [ate, de];
   return {
     busca: params.get('busca') ?? '',
     area: params.get('area') || null,
@@ -169,6 +226,8 @@ export function filtrosDaUrl(params: URLSearchParams): Filtros {
       Object.keys(NOMES_MODALIDADE) as Modalidade[],
     ),
     termo: params.get('termo') || null,
+    de,
+    ate,
     ordem:
       valorValido(params.get('ordem'), Object.keys(NOMES_ORDEM) as Ordem[]) ??
       FILTROS_INICIAIS.ordem,

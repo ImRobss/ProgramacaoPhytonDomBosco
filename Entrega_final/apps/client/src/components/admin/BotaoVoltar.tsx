@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { IconeVoltar } from './icones';
 
 // Gravadas pela ListaVagas: a última URL da lista e o id da vaga aberta a partir dela
 export const CHAVE_VEIO_DA_LISTA = 'lista-vagas:veio-da-lista';
@@ -42,9 +43,9 @@ export function BotaoVoltar() {
           router.back();
         }
       }}
-      className="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+      className="-ml-2 inline-flex h-10 w-fit items-center gap-2 rounded-xl px-2 text-sm font-medium text-zinc-600 transition-colors outline-none hover:bg-zinc-200/60 hover:text-zinc-950 focus-visible:ring-2 focus-visible:ring-blue-500 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:hover:text-zinc-100"
     >
-      <span aria-hidden="true">←</span> Voltar para a lista
+      <IconeVoltar className="size-[1.125rem]" /> Voltar para a lista
     </Link>
   );
 }

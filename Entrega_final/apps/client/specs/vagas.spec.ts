@@ -8,6 +8,7 @@ import {
   filtrosParaUrl,
   formatarData,
   normalizar,
+  partesDestacadas,
   temFiltroAtivo,
   type Vaga,
   vagasDescartadas,
@@ -258,5 +259,65 @@ describe('utilitários', () => {
   it('formata a data no padrão brasileiro', () => {
     expect(formatarData('2026-10-22')).toBe('22/10/2026');
     expect(formatarData(null)).toBeNull();
+  });
+});
+
+describe('partesDestacadas', () => {
+  it('marca o trecho buscado ignorando acentos e maiúsculas', () => {
+    expect(partesDestacadas('Desenvolvedor Sênior', 'senior')).toEqual([
+      { texto: 'Desenvolvedor ', destaque: false },
+      { texto: 'Sênior', destaque: true },
+    ]);
+  });
+
+  it('marca todas as ocorrências', () => {
+    expect(
+      partesDestacadas('Dev Java / java', 'JAVA').filter((p) => p.destaque),
+    ).toHaveLength(2);
+  });
+
+  it('sem busca ou sem achado devolve o texto inteiro', () => {
+    expect(partesDestacadas('Backend', '  ')).toEqual([
+      { texto: 'Backend', destaque: false },
+    ]);
+    expect(partesDestacadas('Backend', 'cobol')).toEqual([
+      { texto: 'Backend', destaque: false },
+    ]);
+  });
+});
+
+describe('filtro por data de publicação', () => {
+  const datas = [
+    vaga({ titulo: 'A', data: '2026-10-01' }),
+    vaga({ titulo: 'B', data: '2026-10-15' }),
+    vaga({ titulo: 'C', data: '2026-10-26' }),
+    vaga({ titulo: 'Sem data', data: null }),
+  ];
+  const titulos = (de: string | null, ate: string | null) =>
+    filtrarVagas(datas, { ...FILTROS_INICIAIS, de, ate, ordem: 'titulo' }).map(
+      (v) => v.titulo,
+    );
+
+  it('um dia só', () => {
+    expect(titulos('2026-10-15', '2026-10-15')).toEqual(['B']);
+  });
+
+  it('um período, com as duas pontas incluídas', () => {
+    expect(titulos('2026-10-01', '2026-10-15')).toEqual(['A', 'B']);
+  });
+
+  it('sem filtro de data, vagas sem data continuam aparecendo', () => {
+    expect(titulos(null, null)).toContain('Sem data');
+    expect(titulos('2026-01-01', '2026-12-31')).not.toContain('Sem data');
+  });
+
+  it('vai e volta pela URL e corrige o intervalo invertido', () => {
+    const filtros = filtrosDaUrl(
+      new URLSearchParams('de=2026-10-26&ate=2026-10-01'),
+    );
+    expect([filtros.de, filtros.ate]).toEqual(['2026-10-01', '2026-10-26']);
+    expect(filtrosParaUrl(filtros)).toBe('de=2026-10-01&ate=2026-10-26');
+    expect(temFiltroAtivo(filtros)).toBe(true);
+    expect(filtrosDaUrl(new URLSearchParams('de=ontem')).de).toBeNull();
   });
 });
